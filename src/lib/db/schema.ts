@@ -13,6 +13,7 @@ export const profiles = sqliteTable('profiles', {
   bio: text('bio').default(''),
   contactPreference: text('contact_preference').default(''),
   token: text('token').notNull().unique(),       // 简易鉴权
+  passwordHash: text('password_hash').default(''), // bcrypt 密码哈希
   createdAt: text('created_at').default(''),
 });
 

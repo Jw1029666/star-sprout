@@ -4,15 +4,19 @@ import { useState, useEffect } from 'react';
 import { Users, MessageCircle, MapPin, User, Heart } from 'lucide-react';
 import type { ParentProfile } from '@/types/community';
 import { getMyProfile, saveProfile, getNearbyFamilies } from '@/lib/community-storage';
+import { authApi } from '@/lib/api-client';
 import NearbyFamilies from '@/components/community/NearbyFamilies';
 import DiscussionBoard from '@/components/community/DiscussionBoard';
 import FriendsPanel from '@/components/community/FriendsPanel';
+import AuthPage from '@/components/AuthPage';
 
 type Tab = 'nearby' | 'discussion' | 'friends';
 
 export default function CommunityPage() {
   const [activeTab, setActiveTab] = useState<Tab>('nearby');
   const [myProfile, setMyProfile] = useState<ParentProfile | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [nickname, setNickname] = useState('');
   const [city, setCity] = useState('');
@@ -23,9 +27,13 @@ export default function CommunityPage() {
   const [contactPref, setContactPref] = useState('');
 
   useEffect(() => {
-    const profile = getMyProfile();
-    setMyProfile(profile);
-    if (!profile) setShowSetup(true);
+    if (authApi.isLoggedIn()) {
+      setIsAuthenticated(true);
+      const profile = getMyProfile();
+      setMyProfile(profile);
+      if (!profile) setShowSetup(true);
+    }
+    setAuthChecked(true);
   }, []);
 
   const handleSaveProfile = () => {
@@ -54,6 +62,16 @@ export default function CommunityPage() {
     { key: 'discussion', label: '分享广场', icon: MessageCircle, emoji: '💬' },
     { key: 'friends', label: '好友', icon: Users, emoji: '👥' },
   ];
+
+  // 未登录 → 显示登录/注册
+  if (authChecked && !isAuthenticated) {
+    return <AuthPage onSuccess={() => { setIsAuthenticated(true); }} />;
+  }
+
+  // 加载中
+  if (!authChecked) {
+    return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse text-stone-400">加载中…</div></div>;
+  }
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">

@@ -12,6 +12,21 @@ export function setToken(token: string): void {
   localStorage.setItem('resonance_token', token);
 }
 
+export function clearToken(): void {
+  localStorage.removeItem('resonance_token');
+  localStorage.removeItem('star-sprout-community');
+}
+
+// ===== 认证 =====
+export const authApi = {
+  register: (data: { nickname: string; city: string; password: string }) =>
+    request<{ profile: unknown; token: string }>('POST', '/auth/register', data),
+  login: (data: { nickname: string; password: string }) =>
+    request<{ profile: unknown; token: string }>('POST', '/auth/login', data) as Promise<{ data?: { profile: unknown; token: string }; error?: string; status: number }>,
+  logout: () => { clearToken(); },
+  isLoggedIn: () => !!getToken(),
+};
+
 async function request<T>(
   method: string, path: string, body?: unknown
 ): Promise<{ data?: T; error?: string; status: number }> {
