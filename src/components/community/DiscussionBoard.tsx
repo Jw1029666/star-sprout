@@ -4,19 +4,24 @@ import { useState, useEffect } from 'react';
 import { Send, MessageCircle, Trash2, User } from 'lucide-react';
 import type { Post, PostTag, ParentProfile } from '@/types/community';
 import { POST_TAGS } from '@/types/community';
-import { getMyProfile, getPosts, addPost, addComment, deletePost } from '@/lib/community-storage';
+import { getPosts, addPost, addComment, deletePost, DEMO_PROFILES } from '@/lib/community-storage';
+import SparkTip from '@/components/SparkTip';
+import UserProfileModal from './UserProfileModal';
 
-export default function DiscussionBoard() {
-  const [myProfile, setMyProfile] = useState<ParentProfile | null>(null);
+interface DiscussionBoardProps {
+  myProfile: ParentProfile | null;
+}
+
+export default function DiscussionBoard({ myProfile }: DiscussionBoardProps) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [newPost, setNewPost] = useState('');
   const [postTag, setPostTag] = useState<PostTag>('分享');
   const [showNewPost, setShowNewPost] = useState(false);
   const [commenting, setCommenting] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
+  const [viewProfile, setViewProfile] = useState<ParentProfile | null>(null);
 
   useEffect(() => {
-    setMyProfile(getMyProfile());
     setPosts(getPosts());
   }, []);
 
@@ -46,7 +51,7 @@ export default function DiscussionBoard() {
       {/* 未登录提示 */}
       {!myProfile && (
         <div className="bg-amber-50 rounded-2xl border border-amber-100 p-3">
-          <p className="text-sm text-amber-700">💡 先在下方设置你的昵称和城市，才能发帖和评论。</p>
+          <p className="text-sm text-amber-700">💡 先在上方设置你的昵称和城市，才能发帖和评论。</p>
         </div>
       )}
 
@@ -87,6 +92,13 @@ export default function DiscussionBoard() {
       {/* 发帖表单 */}
       {showNewPost && (
         <div className="bg-white rounded-2xl border border-amber-200 p-4 space-y-3">
+          <SparkTip
+            tipId="discussion-post-tags"
+            title="选择标签"
+            desc="每个帖子都需要一个标签来帮助其他家长快速找到你。「求助」是找人帮忙，「分享」是交流经验，「资源」是推荐好东西，「心情」是说说心里话。"
+            example="标签选「求助」，内容写：有没有家长用过朝阳区的感统机构？求真实反馈。"
+            trigger={showNewPost}
+          />
           <div className="flex gap-1.5 flex-wrap">
             {POST_TAGS.map(({ key, label, color }) => (
               <button
@@ -150,10 +162,35 @@ export default function DiscussionBoard() {
               {/* 帖子头 */}
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center">
-                    <User className="w-3.5 h-3.5 text-amber-600" />
-                  </div>
-                  <span className="text-sm font-medium text-stone-700">{post.authorNickname}</span>
+                  <button
+                    onClick={() => {
+                      const demo = DEMO_PROFILES.find(d => d.id === post.authorId);
+                      setViewProfile(demo || {
+                        id: post.authorId, nickname: post.authorNickname, city: post.city,
+                        district: '', childAgeRange: '', childDiagnosis: '', bio: '', contactPreference: '', avatar: '', createdAt: '',
+                      });
+                    }}
+                    className="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center hover:ring-2 ring-amber-300 transition-all shrink-0 overflow-hidden"
+                    type="button" title={`查看 ${post.authorNickname} 的主页`}
+                  >
+                    {(() => {
+                      const demo = DEMO_PROFILES.find(d => d.id === post.authorId);
+                      return demo?.avatar ? (
+                        <img src={demo.avatar} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <User className="w-3.5 h-3.5 text-amber-600" />
+                      );
+                    })()}
+                  </button>
+                  <button onClick={() => {
+                    const demo = DEMO_PROFILES.find(d => d.id === post.authorId);
+                    setViewProfile(demo || {
+                      id: post.authorId, nickname: post.authorNickname, city: post.city,
+                      district: '', childAgeRange: '', childDiagnosis: '', bio: '', contactPreference: '', avatar: '', createdAt: '',
+                    });
+                  }} className="hover:text-amber-600 transition-colors" type="button">
+                    <span className="text-sm font-medium text-stone-700">{post.authorNickname}</span>
+                  </button>
                   <span className="text-xs text-stone-400">{post.city}</span>
                   <span className={`text-xs px-1.5 py-0.5 rounded-full border ${tagInfo?.color}`}>
                     {post.tag}
@@ -272,6 +309,16 @@ export default function DiscussionBoard() {
           ))}
         </div>
       </div>
+
+      {/* 用户主页弹窗 */}
+      {viewProfile && (
+        <UserProfileModal
+          profile={viewProfile}
+          onClose={() => setViewProfile(null)}
+          onChat={() => setViewProfile(null)}
+          onAddFriend={() => setViewProfile(null)}
+        />
+      )}
     </div>
   );
 }

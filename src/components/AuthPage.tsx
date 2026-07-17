@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { LogIn, UserPlus, Eye, EyeOff, Phone, MessageCircle } from 'lucide-react';
 import { authApi } from '@/lib/api-client';
+import { CHINA_CITIES } from '@/lib/china-cities';
 
 interface AuthPageProps { onSuccess: () => void; }
 
@@ -86,8 +87,15 @@ export default function AuthPage({ onSuccess }: AuthPageProps) {
               </div>
               <div>
                 <label className="text-xs font-medium text-stone-600 block mb-1">城市</label>
-                <input value={city} onChange={e => setCity(e.target.value)}
-                  placeholder="所在城市" className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200" />
+                <select value={city} onChange={e => setCity(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200 bg-white">
+                  <option value="">请选择</option>
+                  {CHINA_CITIES.map(({ province, cities }) => (
+                    <optgroup key={province} label={province}>
+                      {cities.map(c => <option key={c} value={c}>{c}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
               </div>
             </div>
           )}

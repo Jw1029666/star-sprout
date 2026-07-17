@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { Plus, X, Sun, Moon, Cloud, Sparkles, TrendingUp } from 'lucide-react';
 import type { GoodDayRecord } from '@/types/xingyu';
 import { addGoodDayRecord, getGoodDayRecords, deleteGoodDayRecord, getDemoXingyuData } from '@/lib/xingyu-storage';
+import { authApi, xingyuApi } from '@/lib/api-client';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function GoodDayTracker() {
   const [records, setRecords] = useState<GoodDayRecord[]>([]);
@@ -16,18 +18,23 @@ export default function GoodDayTracker() {
   const [sensoryNotes, setSensoryNotes] = useState('');
   const [highlight, setHighlight] = useState('');
   const [reflection, setReflection] = useState('');
+  const { loggedIn, authReady } = useAuth();
 
   useEffect(() => {
-    const existing = getGoodDayRecords();
-    if (existing.length > 0) {
-      setRecords(existing);
-    } else {
-      setRecords(getDemoXingyuData().goodDayRecords);
-    }
-  }, []);
+    if (!authReady) return;
+    (async () => {
+      if (loggedIn) {
+        const res = await xingyuApi.list('goodday');
+        setRecords((res.data?.records as GoodDayRecord[]) ?? []);
+      } else {
+        const existing = getGoodDayRecords();
+        setRecords(existing.length > 0 ? existing : getDemoXingyuData().goodDayRecords);
+      }
+    })();
+  }, [authReady, loggedIn]);
 
-  const handleSubmit = () => {
-    const record = addGoodDayRecord({
+  const handleSubmit = async () => {
+    const draft = {
       date: new Date().toISOString(),
       rating,
       sleepQuality,
@@ -37,8 +44,15 @@ export default function GoodDayTracker() {
       sensoryNotes: sensoryNotes.trim(),
       highlight: highlight.trim(),
       reflection: reflection.trim(),
-    });
-    setRecords(prev => [record, ...prev]);
+    };
+
+    if (loggedIn) {
+      const res = await xingyuApi.create('goodday', draft);
+      if (res.data?.record) setRecords(prev => [res.data!.record as GoodDayRecord, ...prev]);
+    } else {
+      const record = addGoodDayRecord(draft);
+      setRecords(prev => [record, ...prev]);
+    }
     resetForm();
   };
 
@@ -54,8 +68,12 @@ export default function GoodDayTracker() {
     setShowForm(false);
   };
 
-  const handleDelete = (id: string) => {
-    deleteGoodDayRecord(id);
+  const handleDelete = async (id: string) => {
+    if (loggedIn) {
+      await xingyuApi.remove(id);
+    } else {
+      deleteGoodDayRecord(id);
+    }
     setRecords(prev => prev.filter(r => r.id !== id));
   };
 

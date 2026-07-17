@@ -5,6 +5,9 @@ import { Sparkles, Plus, X, Star } from 'lucide-react';
 import type { GlimmerRecord, GlimmerType } from '@/types/xingyu';
 import { GLIMMER_TYPES } from '@/types/xingyu';
 import { addGlimmer, getGlimmers, deleteGlimmer, getDemoXingyuData } from '@/lib/xingyu-storage';
+import { xingyuApi } from '@/lib/api-client';
+import { useAuth } from '@/hooks/useAuth';
+import SparkTip from '@/components/SparkTip';
 
 export default function GlimmerJournal() {
   const [glimmers, setGlimmers] = useState<GlimmerRecord[]>([]);
@@ -12,27 +15,44 @@ export default function GlimmerJournal() {
   const [selectedType, setSelectedType] = useState<GlimmerType>('other');
   const [content, setContent] = useState('');
   const [intensity, setIntensity] = useState<1 | 2 | 3>(2);
+  const { loggedIn, authReady } = useAuth();
 
   useEffect(() => {
-    const existing = getGlimmers();
-    if (existing.length > 0) {
-      setGlimmers(existing);
-    } else {
-      const demos = getDemoXingyuData().glimmers;
-      setGlimmers(demos);
-    }
-  }, []);
+    if (!authReady) return;
+    (async () => {
+      if (loggedIn) {
+        const res = await xingyuApi.list('glimmer');
+        setGlimmers((res.data?.records as GlimmerRecord[]) ?? []);
+        return;
+      }
+      const existing = getGlimmers();
+      setGlimmers(existing.length > 0 ? existing : getDemoXingyuData().glimmers);
+    })();
+  }, [authReady, loggedIn]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!content.trim()) return;
-    const record = addGlimmer(selectedType, content.trim(), intensity);
-    setGlimmers(prev => [record, ...prev]);
+    if (loggedIn) {
+      const draft: GlimmerRecord = {
+        id: '', type: selectedType, content: content.trim(), intensity, createdAt: new Date().toISOString(),
+      };
+      const res = await xingyuApi.create('glimmer', draft);
+      const record = res.data?.record as GlimmerRecord;
+      if (record) setGlimmers(prev => [record, ...prev]);
+    } else {
+      const record = addGlimmer(selectedType, content.trim(), intensity);
+      setGlimmers(prev => [record, ...prev]);
+    }
     setContent('');
     setShowForm(false);
   };
 
-  const handleDelete = (id: string) => {
-    deleteGlimmer(id);
+  const handleDelete = async (id: string) => {
+    if (loggedIn) {
+      await xingyuApi.remove(id);
+    } else {
+      deleteGlimmer(id);
+    }
     setGlimmers(prev => prev.filter(g => g.id !== id));
   };
 
@@ -73,6 +93,13 @@ export default function GlimmerJournal() {
       {/* 记录表单 */}
       {showForm && (
         <div className="bg-white rounded-2xl border border-purple-200 p-4 space-y-3">
+          <SparkTip
+            tipId="glimmer-how-to-record"
+            title="记录一个微光"
+            desc="选一种类型（眼神、触碰、发声……），写下刚刚发生的小瞬间。哪怕是两秒钟的对视，也值得被记住。"
+            example="类型选「眼神接触」，内容写：今天早饭时他看了我大概两秒钟。不是扫过，是看着我。然后低头继续吃。"
+            trigger={showForm}
+          />
           {/* 类型选择 */}
           <div>
             <label className="text-xs font-medium text-stone-500 block mb-2">这是什么类型的微光？</label>

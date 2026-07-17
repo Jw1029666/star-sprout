@@ -10,7 +10,12 @@ function load(): CommunityData {
   if (!isClient()) return { myProfile: null, posts: [], friendRequests: [], friends: [], conversations: [], messages: [] };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getDemoData();
+    if (!raw) {
+      // 首次访问：将演示数据写入 localStorage 并返回
+      const demo = getDemoData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+      return demo;
+    }
     const parsed = JSON.parse(raw);
     // 数据迁移：确保新字段存在
     if (!parsed.friendRequests) parsed.friendRequests = [];
@@ -18,7 +23,11 @@ function load(): CommunityData {
     if (!parsed.conversations) parsed.conversations = [];
     if (!parsed.messages) parsed.messages = [];
     return parsed as CommunityData;
-  } catch { return getDemoData(); }
+  } catch {
+    const demo = getDemoData();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+    return demo;
+  }
 }
 
 function save(data: CommunityData): void {
@@ -141,19 +150,20 @@ export function removeFriend(friendId: string): void {
 
 // ===== 消息系统 =====
 
-export function getOrCreateConversation(friendId: string, friendNickname: string): import('@/types/community').Conversation {
+export function getOrCreateConversation(friendId: string, friendNickname: string, myId?: string, myNickname?: string): import('@/types/community').Conversation {
   const data = load();
-  if (!data.myProfile) throw new Error('No profile');
-  const myId = data.myProfile.id;
+  const mId = myId || data.myProfile?.id;
+  const mNick = myNickname || data.myProfile?.nickname;
+  if (!mId || !mNick) throw new Error('No profile');
   const existing = data.conversations.find(c =>
-    c.participants.includes(myId) && c.participants.includes(friendId)
+    c.participants.includes(mId) && c.participants.includes(friendId)
   );
   if (existing) return existing;
 
   const conv: import('@/types/community').Conversation = {
     id: genId(),
-    participants: [myId, friendId],
-    participantNames: [data.myProfile.nickname, friendNickname],
+    participants: [mId, friendId],
+    participantNames: [mNick, friendNickname],
     lastMessage: '',
     lastMessageAt: new Date().toISOString(),
     unread: 0,
@@ -163,14 +173,17 @@ export function getOrCreateConversation(friendId: string, friendNickname: string
   return conv;
 }
 
-export function sendMessage(conversationId: string, content: string): void {
+export function sendMessage(conversationId: string, content: string, senderId?: string, senderNickname?: string): void {
   const data = load();
-  if (!data.myProfile) return;
+  // 优先使用传入的 sender，fallback 到 localStorage 中的 myProfile
+  const sId = senderId || data.myProfile?.id;
+  const sNick = senderNickname || data.myProfile?.nickname;
+  if (!sId || !sNick) return;
   const msg: import('@/types/community').ChatMessage = {
     id: genId(),
     conversationId,
-    senderId: data.myProfile.id,
-    senderNickname: data.myProfile.nickname,
+    senderId: sId,
+    senderNickname: sNick,
     content: content.trim(),
     createdAt: new Date().toISOString(),
   };
@@ -227,49 +240,49 @@ const DEMO_PROFILES: ParentProfile[] = [
     id: 'demo-p-1', nickname: '星星妈妈', city: '北京', district: '朝阳区',
     childAgeRange: '4-6岁', childDiagnosis: '中度自闭症',
     bio: '孩子四岁确诊，现在在学AAC。希望能找到可以一起交流的家长。',
-    contactPreference: '先在平台聊天，熟悉后可以加微信', createdAt: '',
+    contactPreference: '先在平台聊天，熟悉后可以加微信', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-2', nickname: '乐乐爸爸', city: '北京', district: '海淀区',
     childAgeRange: '6-8岁', childDiagnosis: '轻度自闭症（阿斯伯格）',
     bio: '孩子上小学了，社交方面有困难但学业不错。想交流融合教育经验。',
-    contactPreference: '可以在平台留言交流', createdAt: '',
+    contactPreference: '可以在平台留言交流', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-3', nickname: '小雨妈咪', city: '上海', district: '浦东新区',
     childAgeRange: '2-4岁', childDiagnosis: '刚确诊，还在了解中',
     bio: '两个月前确诊的，现在很迷茫。希望能听到过来人的分享。',
-    contactPreference: '愿意加微信或线下见面', createdAt: '',
+    contactPreference: '愿意加微信或线下见面', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-4', nickname: '大树的日常', city: '北京', district: '丰台区',
     childAgeRange: '8-12岁', childDiagnosis: '重度自闭症，无口语',
     bio: '走了很长的路，现在孩子用PECS沟通。有经验也有教训，愿意分享。',
-    contactPreference: '平台聊天或线下约公园', createdAt: '',
+    contactPreference: '平台聊天或线下约公园', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-5', nickname: '麦子熟了', city: '广州', district: '天河区',
     childAgeRange: '6-8岁', childDiagnosis: '中度自闭症',
     bio: '孩子特别喜欢音乐，在学钢琴。想找有共同兴趣的家庭一起玩。',
-    contactPreference: '先线上聊，合适的话线下见面', createdAt: '',
+    contactPreference: '先线上聊，合适的话线下见面', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-6', nickname: '阳光灿烂', city: '上海', district: '闵行区',
     childAgeRange: '4-6岁', childDiagnosis: '轻度自闭症',
     bio: '全职在家带孩子做干预，希望能和附近的家长互相支持。',
-    contactPreference: '任何方式都可以', createdAt: '',
+    contactPreference: '任何方式都可以', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-7', nickname: '默默守护', city: '深圳', district: '南山区',
     childAgeRange: '2-4岁', childDiagnosis: '疑似，还在排队评估',
     bio: '排队等评估要半年，这段时间很难熬。有同样在等的吗？',
-    contactPreference: '线上聊天就好，还没准备好见面', createdAt: '',
+    contactPreference: '线上聊天就好，还没准备好见面', avatar: '', createdAt: '',
   },
   {
     id: 'demo-p-8', nickname: '风中百合', city: '成都', district: '武侯区',
     childAgeRange: '12-16岁', childDiagnosis: '中度自闭症',
     bio: '孩子青春期了，新的挑战。想和有类似经历的家长交流。',
-    contactPreference: '平台留言', createdAt: '',
+    contactPreference: '平台留言', avatar: '', createdAt: '',
   },
 ];
 

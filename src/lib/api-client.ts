@@ -87,3 +87,25 @@ export const conversationsApi = {
   sendMessage: (convId: string, content: string) =>
     request('POST', `/conversations/${convId}/messages`, { content }),
 };
+
+// ===== 观察日记（云端持久化，需登录）=====
+export const observationsApi = {
+  list: () => request<{ observations: unknown[] }>('GET', '/observations'),
+  create: (content: string) =>
+    request<{ observation: unknown }>('POST', '/observations', { content }),
+  updateAnalysis: (id: string, aiAnalysis: unknown) =>
+    request<{ observation: unknown }>('PUT', '/observations', { id, aiAnalysis }),
+  remove: (id: string) => request('DELETE', `/observations?id=${id}`),
+};
+
+// ===== 星语（云端持久化，需登录）=====
+export type XingyuKind = 'glimmer' | 'sensory' | 'connection' | 'goodday';
+
+export const xingyuApi = {
+  list: (kind: XingyuKind) => request<{ records: unknown[] }>('GET', `/xingyu?kind=${kind}`),
+  create: (kind: XingyuKind, record: unknown) =>
+    request<{ record: unknown }>('POST', '/xingyu', { kind, record }),
+  update: (kind: XingyuKind, id: string, updates: unknown) =>
+    request<{ record: unknown }>('PUT', '/xingyu', { kind, id, updates }),
+  remove: (id: string) => request('DELETE', `/xingyu?id=${id}`),
+};

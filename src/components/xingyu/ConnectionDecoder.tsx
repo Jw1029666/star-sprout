@@ -7,6 +7,8 @@ import {
   addConnectionSignal, updateConnectionSignal, deleteConnectionSignal,
   getConnectionSignals, getDemoXingyuData,
 } from '@/lib/xingyu-storage';
+import { authApi, xingyuApi } from '@/lib/api-client';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function ConnectionDecoder() {
   const [signals, setSignals] = useState<ConnectionSignal[]>([]);
@@ -18,14 +20,20 @@ export default function ConnectionDecoder() {
   const [responses, setResponses] = useState<string[]>([]);
   const [confidence, setConfidence] = useState<'guessing' | 'pretty_sure' | 'confirmed'>('guessing');
 
+  const { loggedIn, authReady } = useAuth();
+
   useEffect(() => {
-    const existing = getConnectionSignals();
-    if (existing.length > 0) {
-      setSignals(existing);
-    } else {
-      setSignals(getDemoXingyuData().connectionSignals);
-    }
-  }, []);
+    if (!authReady) return;
+    (async () => {
+      if (loggedIn) {
+        const res = await xingyuApi.list('connection');
+        setSignals((res.data?.records as ConnectionSignal[]) ?? []);
+      } else {
+        const existing = getConnectionSignals();
+        setSignals(existing.length > 0 ? existing : getDemoXingyuData().connectionSignals);
+      }
+    })();
+  }, [authReady, loggedIn]);
 
   const addMeaning = () => {
     if (meaningInput.trim()) {
@@ -41,10 +49,21 @@ export default function ConnectionDecoder() {
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!behavior.trim() || meanings.length === 0) return;
-    addConnectionSignal(behavior.trim(), meanings, responses, confidence);
-    setSignals(getConnectionSignals());
+    if (loggedIn) {
+      const now = new Date().toISOString();
+      const record = {
+        id: Date.now().toString(36) + Math.random().toString(36).substring(2, 9),
+        behavior: behavior.trim(), possibleMeanings: meanings, bestResponses: responses,
+        confidence, createdAt: now, updatedAt: now,
+      };
+      const res = await xingyuApi.create('connection', record);
+      if (res.data?.record) setSignals(prev => [res.data!.record as ConnectionSignal, ...prev]);
+    } else {
+      addConnectionSignal(behavior.trim(), meanings, responses, confidence);
+      setSignals(getConnectionSignals());
+    }
     setBehavior('');
     setMeanings([]);
     setResponses([]);
@@ -52,13 +71,24 @@ export default function ConnectionDecoder() {
     setShowForm(false);
   };
 
-  const handleConfidenceChange = (id: string, newConf: 'guessing' | 'pretty_sure' | 'confirmed') => {
-    updateConnectionSignal(id, { confidence: newConf });
-    setSignals(getConnectionSignals());
+  const handleConfidenceChange = async (id: string, newConf: 'guessing' | 'pretty_sure' | 'confirmed') => {
+    if (loggedIn) {
+      const res = await xingyuApi.update('connection', id, { confidence: newConf });
+      if (res.data?.record) {
+        setSignals(prev => prev.map(s => s.id === id ? res.data!.record as ConnectionSignal : s));
+      }
+    } else {
+      updateConnectionSignal(id, { confidence: newConf });
+      setSignals(getConnectionSignals());
+    }
   };
 
-  const handleDelete = (id: string) => {
-    deleteConnectionSignal(id);
+  const handleDelete = async (id: string) => {
+    if (loggedIn) {
+      await xingyuApi.remove(id);
+    } else {
+      deleteConnectionSignal(id);
+    }
     setSignals(prev => prev.filter(s => s.id !== id));
   };
 

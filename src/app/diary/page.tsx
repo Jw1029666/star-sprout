@@ -5,32 +5,43 @@ import { BookOpen, Trash2 } from 'lucide-react';
 import ObservationForm from '@/components/ObservationForm';
 import ObservationCard from '@/components/ObservationCard';
 import { addObservation, updateObservationWithAnalysis, getObservations, getDemoObservations } from '@/lib/storage';
+import { authApi, observationsApi } from '@/lib/api-client';
+import { useAuth } from '@/hooks/useAuth';
 import type { Observation, AnalyzeResponse } from '@/types';
 
 export default function DiaryPage() {
   const [observations, setObservations] = useState<Observation[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const { loggedIn, authReady } = useAuth();
 
-  // 初始化：加载已有观察或演示数据
+  // 初始化：authReady 后才加载，避免 SSR 时误判未登录
   useEffect(() => {
-    const existing = getObservations();
-    if (existing.length > 0) {
-      setObservations(existing);
-    } else {
-      // 首次访问：加载两条演示记录
-      const demos = getDemoObservations();
-      setObservations(demos);
-    }
-    setLoaded(true);
-  }, []);
+    if (!authReady) return;
+    (async () => {
+      if (loggedIn) {
+        const res = await observationsApi.list();
+        setObservations((res.data?.observations as Observation[]) ?? []);
+      } else {
+        const existing = getObservations();
+        setObservations(existing.length > 0 ? existing : getDemoObservations());
+      }
+      setLoaded(true);
+    })();
+  }, [authReady, loggedIn]);
 
   // 提交新观察
   const handleSubmit = useCallback(async (content: string) => {
     setIsProcessing(true);
 
-    // 添加到本地存储
-    const obs = addObservation(content);
+    let obs: Observation;
+    if (loggedIn) {
+      const res = await observationsApi.create(content);
+      obs = res.data?.observation as Observation;
+      if (!obs) { setIsProcessing(false); return; }
+    } else {
+      obs = addObservation(content);
+    }
     setObservations(prev => [obs, ...prev]);
 
     // 获取之前的观察摘要（给 AI 做上下文）
@@ -55,8 +66,12 @@ export default function DiaryPage() {
         console.warn('Analysis warning:', data.error);
       }
 
-      // 更新本地存储
-      updateObservationWithAnalysis(obs.id, data.analysis);
+      // 保存分析结果
+      if (loggedIn) {
+        await observationsApi.updateAnalysis(obs.id, data.analysis);
+      } else {
+        updateObservationWithAnalysis(obs.id, data.analysis);
+      }
 
       // 更新 UI
       setObservations(prev =>
@@ -78,9 +93,9 @@ export default function DiaryPage() {
     } finally {
       setIsProcessing(false);
     }
-  }, [observations]);
+  }, [observations, loggedIn]);
 
-  // 清空演示数据
+  // 清空演示数据（仅未登录本地模式）
   const handleClearDemos = () => {
     setObservations([]);
     localStorage.removeItem('star-sprout-data');
@@ -115,12 +130,13 @@ export default function DiaryPage() {
         )}
       </div>
 
-      {/* 说明卡片 */}
-      {observations.length <= 2 && (
-        <div className="bg-blue-50 rounded-2xl border border-blue-100 p-3 mb-6">
-          <p className="text-sm text-blue-700">写下孩子今天让你觉得特别的事。不用判断——只描述你看到的。</p>
-        </div>
-      )}
+      {/* 使用说明 */}
+      <div className="bg-sky-50 rounded-2xl border border-sky-100 p-4 mb-6">
+        <p className="text-sm text-sky-700 leading-relaxed">
+          <span className="font-bold">💡 如何使用：</span>
+          在下方输入框写下孩子让你心头一动的日常瞬间——不需要专业术语，只描述你看到的事。提交后 AI 会自动分析，发现其中蕴藏的能力线索。已登录「守望」账号的用户，记录会云端保存；未登录则保存在本地浏览器中。
+        </p>
+      </div>
 
       {/* 输入区域 */}
       <div className="mb-8">

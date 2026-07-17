@@ -22,7 +22,15 @@ export default function XingyuPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 sm:py-10">
       {/* 页头 */}
-      <h1 className="text-2xl font-bold text-stone-900 mb-6">星语</h1>
+      <h1 className="text-2xl font-bold text-stone-900 mb-1">星语</h1>
+      <p className="text-sm text-stone-400 mb-4">四个小工具，帮你更细致地理解孩子的世界。</p>
+
+      {/* 使用说明 */}
+      <div className="bg-purple-50 rounded-2xl border border-purple-100 p-3 mb-6">
+        <p className="text-sm text-purple-700">
+          💡 使用说明：选择下方任意模块开始记录。登录「守望」账号后，这里的记录会自动保存到云端，换设备登录也能找回；未登录则只保存在本机浏览器中。
+        </p>
+      </div>
 
       {/* Tab — 2×2 大按钮 */}
       <div className="grid grid-cols-2 gap-3 mb-8">

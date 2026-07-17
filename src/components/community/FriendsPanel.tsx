@@ -4,14 +4,18 @@ import { useState, useEffect, useRef } from 'react';
 import { User, UserPlus, MessageCircle, Check, X, Send, ArrowLeft, Clock, Users } from 'lucide-react';
 import type { ParentProfile, FriendRequest, Conversation, ChatMessage } from '@/types/community';
 import {
-  getMyProfile, getPendingRequests, getSentRequests,
+  getPendingRequests, getSentRequests,
   acceptFriendRequest, declineFriendRequest, getFriends, removeFriend,
   getOrCreateConversation, sendMessage, getMessages, getConversations,
   markConversationRead,
 } from '@/lib/community-storage';
+import SparkTip from '@/components/SparkTip';
 
-export default function FriendsPanel() {
-  const [myProfile, setMyProfile] = useState<ParentProfile | null>(null);
+interface FriendsPanelProps {
+  myProfile: ParentProfile | null;
+}
+
+export default function FriendsPanel({ myProfile }: FriendsPanelProps) {
   const [pendingReqs, setPendingReqs] = useState<FriendRequest[]>([]);
   const [sentReqs, setSentReqs] = useState<FriendRequest[]>([]);
   const [friends, setFriends] = useState<ParentProfile[]>([]);
@@ -24,17 +28,16 @@ export default function FriendsPanel() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!myProfile) return;
     refresh();
-    // Poll for new messages every 3 seconds (simulates cross-user messaging)
+    // Poll for new messages every 3 seconds
     const interval = setInterval(refresh, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [myProfile]);
 
   const refresh = () => {
-    const profile = getMyProfile();
-    setMyProfile(profile);
-    if (!profile) return;
-    setPendingReqs(getPendingRequests().filter(r => r.toId === profile.id));
+    if (!myProfile) return;
+    setPendingReqs(getPendingRequests().filter(r => r.toId === myProfile.id));
     setSentReqs(getSentRequests());
     setFriends(getFriends());
     setConversations(getConversations());
@@ -80,7 +83,7 @@ export default function FriendsPanel() {
     const friendName = conv.participantNames.find((_, i) => conv.participants[i] !== myProfile?.id) || '';
     const friend: ParentProfile = friends.find(f => f.id === friendId) || {
       id: friendId, nickname: friendName, city: '', district: '',
-      childAgeRange: '', childDiagnosis: '', bio: '', contactPreference: '', createdAt: '',
+      childAgeRange: '', childDiagnosis: '', bio: '', contactPreference: '', avatar: '', createdAt: '',
     };
     markConversationRead(conv.id);
     setActiveChat(conv.id);
@@ -182,6 +185,15 @@ export default function FriendsPanel() {
   // ===== 好友列表视图 =====
   return (
     <div className="space-y-4">
+      {/* 星火提示 */}
+      <SparkTip
+        tipId="friends-how-to-use"
+        title="好友系统"
+        desc="从「附近家庭」打招呼添加好友，在这里查看请求、和好友聊天。收到新消息时会有红点提示。"
+        example="接受好友请求后，点击「发消息」即可开始私聊。"
+        trigger={!!myProfile}
+      />
+
       {/* 未读提示 */}
       {totalUnread > 0 && (
         <div className="bg-emerald-50 rounded-2xl border border-emerald-100 p-3 flex items-center justify-between">

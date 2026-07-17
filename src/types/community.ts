@@ -10,6 +10,7 @@ export interface ParentProfile {
   childDiagnosis: string;     // 诊断情况（可选）
   bio: string;                // 一句话介绍
   contactPreference: string;  // 愿意如何被联系
+  avatar: string;             // 头像（URL 或 base64）
   createdAt: string;
 }
 

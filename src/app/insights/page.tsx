@@ -49,9 +49,12 @@ export default function InsightsPage() {
         </Link>
       </div>
 
-      {/* 状态说明 */}
-      <div className="bg-amber-50 rounded-2xl border border-amber-100 p-3 mb-6">
-        <p className="text-sm text-amber-700">这不是评估报告，只是可能性线索。可能对，也可能不对。</p>
+      {/* 使用说明 */}
+      <div className="bg-sky-50 rounded-2xl border border-sky-100 p-4 mb-6">
+        <p className="text-sm text-sky-700 leading-relaxed">
+          <span className="font-bold">💡 如何使用：</span>
+          这里不是评估报告——雷达图和主题线索完全基于你在「观察日记」中的记录。随着记录增多，轮廓会越来越清晰。一个维度分数低，可能只是你还没有从这个角度观察过，不代表孩子这方面弱。
+        </p>
       </div>
 
       {/* 主面板 */}

@@ -3,25 +3,30 @@
 import { useState, useEffect } from 'react';
 import { MapPin, User, MessageCircle, Filter } from 'lucide-react';
 import type { ParentProfile } from '@/types/community';
-import { getMyProfile, getNearbyFamilies, DEMO_PROFILES, sendFriendRequest } from '@/lib/community-storage';
+import { getNearbyFamilies, DEMO_PROFILES, sendFriendRequest, acceptFriendRequest, getOrCreateConversation, getPendingRequests, sendMessage, getFriends as getLocalFriends } from '@/lib/community-storage';
+import SparkTip from '@/components/SparkTip';
+import UserProfileModal from './UserProfileModal';
 
-export default function NearbyFamilies() {
-  const [myProfile, setMyProfile] = useState<ParentProfile | null>(null);
+interface NearbyFamiliesProps {
+  myProfile: ParentProfile | null;
+  onStartChat?: (friend: ParentProfile) => void;
+}
+
+export default function NearbyFamilies({ myProfile, onStartChat }: NearbyFamiliesProps) {
   const [nearby, setNearby] = useState<ParentProfile[]>([]);
   const [filterCity, setFilterCity] = useState('');
   const [showConnect, setShowConnect] = useState<string | null>(null);
   const [connectMsg, setConnectMsg] = useState('');
+  const [viewProfile, setViewProfile] = useState<ParentProfile | null>(null);
 
   useEffect(() => {
-    const profile = getMyProfile();
-    setMyProfile(profile);
-    if (profile) {
-      setFilterCity(profile.city);
-      setNearby(getNearbyFamilies(profile.city));
+    if (myProfile) {
+      setFilterCity(myProfile.city);
+      setNearby(getNearbyFamilies(myProfile.city));
     } else {
       setNearby(DEMO_PROFILES);
     }
-  }, []);
+  }, [myProfile]);
 
   const handleFilter = (city: string) => {
     setFilterCity(city);
@@ -46,9 +51,17 @@ export default function NearbyFamilies() {
       {/* 未设置档案提示 */}
       {!myProfile && (
         <div className="bg-amber-50 rounded-2xl border border-amber-100 p-3">
-          <p className="text-sm text-amber-700">💡 先在下方建立你的档案，才能看到附近和你同城的家庭。</p>
+          <p className="text-sm text-amber-700">💡 先在上方建立你的档案，才能看到附近和你同城的家庭。</p>
         </div>
       )}
+
+      <SparkTip
+        tipId="nearby-how-to-connect"
+        title="找到同城家长"
+        desc="这些是和你在同一座城市的家长。点击「打招呼」发送好友请求，对方接受后就能私聊了。"
+        example="你好！我也在北京朝阳区，孩子年龄也差不多，希望可以认识一下~"
+        trigger={nearby.length > 0}
+      />
 
       {/* 城市筛选 */}
       {cities.length > 1 && (
@@ -85,11 +98,21 @@ export default function NearbyFamilies() {
                                           hover:border-emerald-200 transition-colors">
             <div className="flex items-start justify-between mb-2">
               <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <User className="w-4 h-4 text-emerald-600" />
-                </div>
+                <button
+                  onClick={() => setViewProfile(profile)}
+                  className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center hover:ring-2 ring-emerald-300 transition-all shrink-0 overflow-hidden"
+                  type="button" title={`查看 ${profile.nickname} 的主页`}
+                >
+                  {profile.avatar ? (
+                    <img src={profile.avatar} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-4 h-4 text-emerald-600" />
+                  )}
+                </button>
                 <div>
-                  <p className="font-medium text-stone-800 text-sm">{profile.nickname}</p>
+                  <button onClick={() => setViewProfile(profile)} className="hover:text-emerald-600 transition-colors" type="button">
+                    <p className="font-medium text-stone-800 text-sm">{profile.nickname}</p>
+                  </button>
                   <p className="text-xs text-stone-400 flex items-center gap-1">
                     <MapPin className="w-3 h-3" />
                     {profile.city} · {profile.district}
@@ -164,7 +187,16 @@ export default function NearbyFamilies() {
                   <button
                     onClick={() => {
                       if (!connectMsg.trim() || !myProfile) return;
-                      sendFriendRequest(myProfile.id, myProfile.nickname, profile.id, profile.nickname, connectMsg.trim());
+                      const msg = connectMsg.trim();
+                      // 发送好友请求
+                      sendFriendRequest(myProfile.id, myProfile.nickname, profile.id, profile.nickname, msg);
+                      // 自动接受（己方）+ 创建对话 + 把打招呼作为首条聊天消息
+                      const pending = getPendingRequests().find(r => r.fromId === myProfile.id && r.toId === profile.id);
+                      if (pending) {
+                        acceptFriendRequest(pending.id);
+                        const conv = getOrCreateConversation(profile.id, profile.nickname, myProfile.id, myProfile.nickname);
+                        sendMessage(conv.id, msg, myProfile.id, myProfile.nickname);
+                      }
                       setShowConnect(null); setConnectMsg('');
                     }}
                     disabled={!connectMsg.trim()}
@@ -180,6 +212,40 @@ export default function NearbyFamilies() {
           </div>
         ))}
       </div>
+
+      {/* 用户主页弹窗 */}
+      {viewProfile && (
+        <UserProfileModal
+          profile={viewProfile}
+          alreadyFriend={myProfile ? getLocalFriends().some(f => f.id === viewProfile.id) : false}
+          onClose={() => setViewProfile(null)}
+          onChat={() => {
+            if (!myProfile) return;
+            const greeting = '你好！通过守望认识你~';
+            // 如果已经是好友，直接打开聊天
+            if (getLocalFriends().some(f => f.id === viewProfile.id)) {
+              onStartChat?.(viewProfile);
+            } else {
+              // 自动发送+接受好友请求，发送首条消息，然后打开聊天
+              sendFriendRequest(myProfile.id, myProfile.nickname, viewProfile.id, viewProfile.nickname, greeting);
+              const pending = getPendingRequests().find(r => r.fromId === myProfile.id && r.toId === viewProfile.id);
+              if (pending) {
+                acceptFriendRequest(pending.id);
+                const conv = getOrCreateConversation(viewProfile.id, viewProfile.nickname, myProfile.id, myProfile.nickname);
+                sendMessage(conv.id, greeting, myProfile.id, myProfile.nickname);
+              }
+              onStartChat?.(viewProfile);
+            }
+            setViewProfile(null);
+          }}
+          onAddFriend={() => {
+            if (myProfile) {
+              sendFriendRequest(myProfile.id, myProfile.nickname, viewProfile.id, viewProfile.nickname, '你好，想认识你！');
+            }
+            setViewProfile(null);
+          }}
+        />
+      )}
     </div>
   );
 }

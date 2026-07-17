@@ -5,6 +5,8 @@ import { Plus, X, Search, Shield } from 'lucide-react';
 import type { SensoryEntry, SenseDomain } from '@/types/xingyu';
 import { SENSE_DOMAINS } from '@/types/xingyu';
 import { addSensoryEntry, getSensoryEntries, deleteSensoryEntry, getDemoXingyuData } from '@/lib/xingyu-storage';
+import { xingyuApi } from '@/lib/api-client';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function SensoryMap() {
   const [entries, setEntries] = useState<SensoryEntry[]>([]);
@@ -13,25 +15,44 @@ export default function SensoryMap() {
   const [direction, setDirection] = useState<'seeks' | 'avoids'>('avoids');
   const [description, setDescription] = useState('');
 
-  useEffect(() => {
-    const existing = getSensoryEntries();
-    if (existing.length > 0) {
-      setEntries(existing);
-    } else {
-      setEntries(getDemoXingyuData().sensoryEntries);
-    }
-  }, []);
+  const { loggedIn, authReady } = useAuth();
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    if (!authReady) return;
+    (async () => {
+      if (loggedIn) {
+        const res = await xingyuApi.list('sensory');
+        setEntries((res.data?.records as SensoryEntry[]) ?? []);
+      } else {
+        const existing = getSensoryEntries();
+        setEntries(existing.length > 0 ? existing : getDemoXingyuData().sensoryEntries);
+      }
+    })();
+  }, [authReady, loggedIn]);
+
+  const handleSubmit = async () => {
     if (!description.trim()) return;
-    const entry = addSensoryEntry(selectedDomain, direction, description.trim());
-    setEntries(prev => [entry, ...prev]);
+    if (loggedIn) {
+      const local: SensoryEntry = {
+        id: '', domain: selectedDomain, direction, description: description.trim(), createdAt: new Date().toISOString(),
+      };
+      const res = await xingyuApi.create('sensory', local);
+      const entry = (res.data?.record as SensoryEntry) ?? local;
+      setEntries(prev => [entry, ...prev]);
+    } else {
+      const entry = addSensoryEntry(selectedDomain, direction, description.trim());
+      setEntries(prev => [entry, ...prev]);
+    }
     setDescription('');
     setShowForm(false);
   };
 
-  const handleDelete = (id: string) => {
-    deleteSensoryEntry(id);
+  const handleDelete = async (id: string) => {
+    if (loggedIn) {
+      await xingyuApi.remove(id);
+    } else {
+      deleteSensoryEntry(id);
+    }
     setEntries(prev => prev.filter(e => e.id !== id));
   };
 

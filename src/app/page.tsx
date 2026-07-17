@@ -12,9 +12,17 @@ export default function HomePage() {
           发现孩子的<span className="text-amber-600">独特光芒</span>
         </h1>
 
-        <p className="text-lg text-stone-500 max-w-md mx-auto mb-10">
+        <p className="text-lg text-stone-500 max-w-md mx-auto mb-6">
           记录日常中一闪而过的微光，AI 帮你看那些容易被忽略的可能性。
         </p>
+
+        <div className="bg-sky-50 rounded-2xl border border-sky-100 p-4 max-w-md mx-auto mb-8 text-left">
+          <p className="text-sm text-sky-700 leading-relaxed">
+            <span className="font-bold">💡 如何使用：</span>
+            在「观察日记」写孩子的日常瞬间 → AI 自动分析 → 去「可能性地图」看轮廓浮现。
+            「守望」社区需要手机号登录（登录后数据云端保存），其余模块无需登录即可使用。
+          </p>
+        </div>
 
         <div className="flex items-center justify-center gap-3">
           <Link

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { Send, Mic, MicOff, Sparkles } from 'lucide-react';
+import SparkTip from './SparkTip';
 
 interface ObservationFormProps {
   onSubmit: (content: string) => void;
@@ -11,6 +12,7 @@ interface ObservationFormProps {
 export default function ObservationForm({ onSubmit, isProcessing }: ObservationFormProps) {
   const [content, setContent] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [hasFocused, setHasFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // 自动调整文本框高度
@@ -94,6 +96,15 @@ export default function ObservationForm({ onSubmit, isProcessing }: ObservationF
 
   return (
     <div className="space-y-3">
+      {/* 星火提示 */}
+      <SparkTip
+        tipId="diary-input-example"
+        title="如何记录？"
+        desc="不需要专业术语——像跟朋友聊天那样，写下孩子让你心头一动的小瞬间。AI 会帮你发现其中的能力线索。"
+        example="今天带他去超市，他在停车场看了很久的车轮，一个一个比较螺丝的数量。我从来没有注意过这个。"
+        trigger={hasFocused}
+      />
+
       {/* 输入区域 */}
       <div className="relative">
         <textarea
@@ -103,6 +114,7 @@ export default function ObservationForm({ onSubmit, isProcessing }: ObservationF
             setContent(e.target.value);
             adjustHeight();
           }}
+          onFocus={() => setHasFocused(true)}
           onKeyDown={handleKeyDown}
           placeholder="记录孩子今天让你心头一动的小瞬间…&#10;不用结构化，就像跟朋友聊天一样写下来。"
           className="w-full min-h-[100px] p-4 pr-12 rounded-2xl border border-amber-200 bg-amber-50/50
