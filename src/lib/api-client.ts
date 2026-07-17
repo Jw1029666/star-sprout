@@ -19,7 +19,7 @@ export function clearToken(): void {
 
 // ===== 认证 =====
 export const authApi = {
-  register: (data: { nickname: string; city: string; password: string }) =>
+  register: (data: { nickname: string; city: string; password: string; phone?: string }) =>
     request<{ profile: unknown; token: string }>('POST', '/auth/register', data),
   login: (data: { nickname: string; password: string }) =>
     request<{ profile: unknown; token: string }>('POST', '/auth/login', data) as Promise<{ data?: { profile: unknown; token: string }; error?: string; status: number }>,
